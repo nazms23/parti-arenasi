@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Parti Arenası — 2-4 Kişilik Online Minigame Turnuvası</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+</head>
+<body>
+  <!-- Arcade 2D Canvas -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- TOP TELEMETRY & IN-GAME HUD -->
+  <div id="top-bar" class="top-bar hidden">
+    <div class="top-left">
+      <span id="hud-mode-pill" class="mode-pill">🏆 KUPA MODU</span>
+      <span id="hud-game-title" class="hud-title">Tank Arenası</span>
+    </div>
+
+    <div id="hud-player-strip" class="hud-player-strip"></div>
+
+    <div class="top-right">
+      <div id="hud-timer-box" class="timer-box hidden">⏱ <span id="hud-timer">40</span>s</div>
+      <div class="telemetry-pill" title="Anlık P2P Gecikme ve FPS">
+        <span id="hud-signal" class="sig-bars good"><i></i><i></i><i></i><i></i></span>
+        <span id="hud-ping">-- ms</span>
+        <span class="sep">•</span>
+        <span id="hud-fps">60 FPS</span>
+      </div>
+      <button id="btn-back-lobby" class="icon-btn hidden" title="Lobiye Dön (Sadece Oda Kurucu)">🏠 Lobi</button>
+      <button id="btn-sound" class="icon-btn" title="Sesi Aç/Kapat">🔊</button>
+      <button id="btn-leave" class="icon-btn danger" title="Odadan Ayrıl">✕</button>
+    </div>
+  </div>
+
+  <!-- SCREEN 1: AUTH / CONNECT MENU -->
+  <div id="connect-screen" class="screen active">
+    <div class="card connect-card">
+      <div class="badge-chip">2 - 4 KİŞİLİK ÜCRETSİZ ONLINE P2P</div>
+      <h1 class="brand-title">PARTİ <span>ARENASI</span></h1>
+      <p class="brand-sub">
+        Arkadaşlarınla oda koduyla bağlan, 6 farklı hızlı arcade minigame'de kapış ve Kupa Şampiyonu ol!
+      </p>
+
+      <div class="nick-box">
+        <label for="nick-input">Oyuncu Adın</label>
+        <input id="nick-input" type="text" maxlength="14" placeholder="Örn: Nazım" autocomplete="off" />
+      </div>
+
+      <div class="connect-grid">
+        <div class="connect-pane cyan-pane">
+          <h3>🌐 Yeni Oda Kur</h3>
+          <p>Odayı sen yönet, arkadaşlarına 5 haneli oda kodunu gönder (2–4 oyuncu).</p>
+          <button id="btn-host-room" class="btn btn-cyan">Oda Kur (Host)</button>
+        </div>
+
+        <div class="connect-pane orange-pane">
+          <h3>🔑 Odaya Katıl</h3>
+          <p>Arkadaşının kurduğu odanın 5 haneli kodunu girip hemen bağlan.</p>
+          <div class="code-join-row">
+            <input id="room-code-input" type="text" maxlength="5" placeholder="KOD" autocomplete="off" />
+            <button id="btn-join-room" class="btn btn-orange">Katıl →</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="connect-status" class="status-msg"></div>
+    </div>
+  </div>
+
+  <!-- SCREEN 2: 2-4 PLAYER ROOM LOBBY -->
+  <div id="lobby-screen" class="screen">
+    <div class="card lobby-card">
+      <div class="lobby-header">
+        <div>
+          <span class="small-label">ODA KODU</span>
+          <div class="room-code-bar">
+            <span id="lobby-room-code" class="big-code">-----</span>
+            <button id="btn-copy-code" class="btn-sm">📋 Kodu Kopyala</button>
+            <button id="btn-copy-invite" class="btn-sm">🔗 Davet Linki</button>
+            <button id="btn-open-test-tab" class="btn-sm subtle" title="Test için yan sekmede oyuncu aç">+ Yan Sekme</button>
+          </div>
+        </div>
+
+        <div class="lobby-telemetry">
+          <div id="lobby-role-tag" class="role-chip">Oda Kurucu</div>
+          <button id="btn-lobby-leave" class="btn-sm danger-outline">Odadan Çık</button>
+        </div>
+      </div>
+
+      <!-- 4 Player Slots -->
+      <div id="lobby-slots" class="slots-grid"></div>
+
+      <!-- Tournament / Game Mode Settings -->
+      <div class="lobby-controls-section">
+        <div class="mode-selector-bar">
+          <div class="mode-tabs">
+            <button id="tab-cup-mode" class="tab-btn active">🏆 Kupa Turnuvası</button>
+            <button id="tab-single-mode" class="tab-btn">🎯 Tek Oyun Seç</button>
+          </div>
+
+          <div id="cup-target-wrap" class="cup-target-wrap">
+            <span>Şampiyonluk Hedefi:</span>
+            <select id="cup-target-select">
+              <option value="8">8 Puan (Hızlı Kupa)</option>
+              <option value="12" selected>12 Puan (Standart Kupa)</option>
+              <option value="18">18 Puan (Uzun Maraton)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Cup Mode Overview -->
+        <div id="cup-panel" class="mode-panel">
+          <p class="panel-desc">
+            Oyunlar karışık sırayla oynanır! Her oyun sonunda <strong>1.'ye +3</strong>, <strong>2.'ye +2</strong>, <strong>3.'ye +1</strong> puan verilir. Hedef puana ilk ulaşan kupayı kaldırır!
+          </p>
+          <div class="mini-chips-preview">
+            <span>🛡️ Tank Arenası</span>
+            <span>💥 Sumo İtişme</span>
+            <span>💣 Saatli Bomba</span>
+            <span>⚡ İz Arenası</span>
+            <span>⭐ Yıldız Kapmaca</span>
+            <span>⬢ Düşen Karolar</span>
+          </div>
+          <div class="lobby-start-row">
+            <button id="btn-start-cup" class="btn btn-gold-lg">🏆 Kupa Turnuvasını Başlat!</button>
+            <span id="guest-wait-msg" class="wait-note hidden">Oda kurucunun oyunu başlatması bekleniyor...</span>
+          </div>
+        </div>
+
+        <!-- Free Pick 6 Minigames Grid -->
+        <div id="single-panel" class="mode-panel hidden">
+          <div id="minigame-cards-grid" class="minigames-grid"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- OVERLAY: PRE-GAME RULES & CONTROLS -->
+  <div id="intro-overlay" class="overlay hidden">
+    <div class="intro-card">
+      <div id="intro-round-tag" class="badge-chip">TUR 1</div>
+      <div id="intro-icon" class="intro-icon">🛡️</div>
+      <h2 id="intro-title">Tank Arenası</h2>
+      <p id="intro-desc">Duvarlardan seken mermilerle rakiplerini vur, son hayatta kalan ol!</p>
+      <div id="intro-controls" class="controls-box"></div>
+      <div id="intro-countdown" class="big-countdown">3</div>
+    </div>
+  </div>
+
+  <!-- OVERLAY: ROUND RESULTS & CUP SCOREBOARD -->
+  <div id="scoreboard-overlay" class="overlay hidden">
+    <div class="score-card">
+      <div id="score-subtitle" class="badge-chip">TUR SONUCU</div>
+      <h2 id="score-headline">Tur Kazananı!</h2>
+
+      <div id="score-rows" class="score-rows"></div>
+
+      <div id="host-next-controls" class="score-actions">
+        <button id="btn-next-round" class="btn btn-gold-lg">Sıradaki Oyuna Geç →</button>
+        <button id="btn-return-lobby" class="btn-sm">Lobiye Dön</button>
+      </div>
+      <div id="guest-score-wait" class="wait-note hidden">Oda kurucunun devam etmesi bekleniyor...</div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
